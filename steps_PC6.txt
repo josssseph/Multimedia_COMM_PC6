@@ -1,0 +1,54 @@
+1) Instalación del servidor NTP:
+sudo apt update
+sudo apt install chrony
+# En el servidor
+sudo nano /etc/chrony/chrony.conf 
+*Comentar todas las líneas que comiencen con pool o server y añadir las siguientes:
+local stratum 10
+allow 192.168.0.0/24 (Permitir todo el rango de IPs)
+sudo systemctl restart chrony
+*Permitir el tráfico NTP (UDP puerto 123)
+sudo ufw allow 123/udp
+sudo ufw status
+-General: sudo systemctl restart chrony
+#En los clientes
+sudo nano /etc/chrony/chrony.conf 
+*Comentar todas las líneas que comiencen con pool o server y añadir:
+server 192.168.0.102 iburst (IP del servidor)
+*Para comprobar:
+chronyc sources
+chronyc tracking
+
+2) Envio de la traza y captura de paquetes para luego generar el sd y el rd:
+Tx (192.168.0.102): 
+sudo tcpdump -i wlo1 udp port 12345 -w tx_200k.pcap
+~/Documents/Ninth_Semester/Multimedia_Communications/T9/mp4trace -f -s 192.168.0.100 12345 football_200k.mp4 > traza_200k.f
+wget 192.168.0.100:8000/rx_200k.pcap
+Rx (192.168.0.100): 
+nc -4lud 12345 
+sudo tcpdump -i wlo1 udp port 12345 -w rx_200k.pcap
+python3 -m http.server 8000
+3) Reconstrucción
+Tx:
+python3 parser.py tx_200k.pcap sd_200k 12345
+python3 parser.py rx_200k.pcap rd_200k 12345
+Tx:
+~/Documents/Ninth_Semester/Multimedia_Communications/T9/etmp4 -f -0 sd_200k rd_200k traza_200k.f football_200k.mp4 r_football_200k 
+
+Cambia:
+python3 parser.py tx_qp15_dk.pcap sd_qp15_dk 192.168.0.102 192.168.0.100
+
+4) Calculo de métricas de interés
+ffmpeg -i football_cif.y4m -c:v rawvideo -pix_fmt yuv420p football.yuv
+-- Para pasar de mp4 a yuv:
+./mp42yuv.sh
+# Para un solo video:
+./cal_psnr.sh football.yuv r_football_500k_dt.yuv 
+python3 graph_one_psnr.py psnr_summary.csv 
+# Para varios a varias distancias:
+./batch_psnr.sh 
+python3 graph_varius_psnr.py all_psnr_results.csv 
+
+./batch_psnr.sh 
+
+
